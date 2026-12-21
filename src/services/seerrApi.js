@@ -7,6 +7,7 @@ import {plexServerOf} from '../utils/plexUrls';
 import {isSiloLogin, moonbaseEndpoint} from './moonbaseEndpoint';
 import {createApiForServer, getUserId} from './jellyfinApi';
 import {createSiloSeerr} from './siloSeerr';
+import {createNitroPlaySeerrAdapter} from './nitroPlaySeerrAdapter';
 import {loadSiloSessions} from './siloSession';
 
 let jellyfinServerUrl = null;
@@ -113,12 +114,27 @@ const errorDetail = (body) => {
 	return detail.length > 200 ? `${detail.slice(0, 200)}...` : detail;
 };
 
+let nitroAdapter = null;
+const getNitroPlayAdapter = () => {
+	if (!jellyfinServerUrl || !jellyfinAccessToken) return null;
+	if (!nitroAdapter || nitroAdapter.server !== jellyfinServerUrl || nitroAdapter.token !== jellyfinAccessToken) {
+		nitroAdapter = {
+			server: jellyfinServerUrl,
+			token: jellyfinAccessToken,
+			...createNitroPlaySeerrAdapter(jellyfinServerUrl, jellyfinAccessToken, sendRequest)
+		};
+	}
+	return nitroAdapter;
+};
+
 const moonfinRequest = async (endpoint, options = {}) => {
 	if (!jellyfinServerUrl || !jellyfinAccessToken) {
 		throw new Error('Moonfin not configured');
 	}
 	const silo = await siloSeerrReady();
 	if (silo) return silo.request(endpoint, options);
+	const np = getNitroPlayAdapter();
+	if (np) return np.request(endpoint, options);
 
 	const path = endpoint.replace(/^\//, '');
 	const url = `${jellyfinServerUrl}/Moonfin/Seerr/Api/${path}`;
@@ -220,6 +236,13 @@ export const getMoonfinStatus = async () => {
 	}
 	const silo = await siloSeerrReady();
 	if (silo) return silo.status();
+	const np = getNitroPlayAdapter();
+	if (np) {
+		try {
+			const npStatus = await np.status();
+			if (npStatus && npStatus.enabled) return npStatus;
+		} catch (e) { void e; }
+	}
 
 	const url = `${jellyfinServerUrl}/Moonfin/Seerr/Status`;
 	const result = await fetchRequest({

@@ -52,7 +52,15 @@ import { router } from '../app/router.js'
 const QUICK_CONNECT_POLL = 5000
 const PLEX_PIN_POLL = 1000
 const LONG_PRESS_DELAY = 500
-const BRAND_NAMES = { jellyfin: 'Jellyfin', emby: 'Emby', plex: 'Plex', silo: 'Silo' }
+const NITROPLAY_STATIC_SERVER = {
+  serverId: null,
+  url: 'https://nitroplay.c-lot.co',
+  name: 'NitroPlay',
+  serverType: 'jellyfin',
+  version: null,
+}
+
+const BRAND_NAMES = { jellyfin: 'NitroPlay', emby: 'Emby', plex: 'Plex', silo: 'Silo' }
 const SPECIFIC_FAILURES = [INVALID_ADDRESS, SERVER_NOT_JELLYFIN, VERSION_UNSUPPORTED]
 const FOUND_TILES = {
   jellyfin: { bg: '#aa5cc329', fg: '#c88be0' },
@@ -204,7 +212,6 @@ export default function Login(props) {
   }
   const USER_PILLS = [
     { id: 'add-user-btn', label: $L('Add User'), icon: 'person' },
-    { id: 'select-server-btn', label: $L('Select Server'), icon: 'home' },
   ]
   const REMOVE_BUTTONS = [
     { id: 'cancel', label: $L('Cancel') },
@@ -812,7 +819,7 @@ export default function Login(props) {
     const forgottenName = known && !props.household ? forgottenPinUsername(known.url) : null
     if (forgottenName) openServer(known, { forceSignIn: true, signInAs: { name: forgottenName, hasPassword: true } })
     else if (known) openServer(known)
-    else goToServers()
+    else openServer(NITROPLAY_STATIC_SERVER)
   }
 
   const probeServer = async (input) => {

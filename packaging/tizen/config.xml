@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://moonfin.org/tizen" version="3.2.0" viewmodes="maximized">
-    <tizen:application id="MoonfinApp.moonfin" package="MoonfinApp" required_version="3.0"/>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://nitroplay.c-lot.co/tizen" version="3.2.0" viewmodes="maximized">
+    <tizen:application id="NitroPlay0.nitroplay" package="NitroPlay0" required_version="3.0"/>
     <content src="index.html"/>
     <tizen:app-control>
         <tizen:src name="index.html" reload="disable"/>
         <tizen:operation name="http://samsung.com/appcontrol/operation/eden_resume"/>
     </tizen:app-control>
-    <tizen:service id="MoonfinApp.service">
+    <tizen:service id="NitroPlay0.service">
         <tizen:content src="service/service.js"/>
-        <tizen:name>moonfin_service</tizen:name>
-        <tizen:description>Moonfin Smart Hub Preview Handler Service</tizen:description>
+        <tizen:name>nitroplay_service</tizen:name>
+        <tizen:description>NitroPlay Smart Hub Preview Handler Service</tizen:description>
         <tizen:metadata key="meta-key" value="meta-value"/>
         <tizen:category name="http://tizen.org/category/service"/>
     </tizen:service>
-    <name>Moonfin</name>
-    <description>A beautiful Jellyfin media client for Samsung Smart TVs.</description>
-    <author email="contact@moonfin.org" href="https://github.com/Moonfin-Client/Tizen">Moonfin Contributors</author>
+    <name>NitroPlay</name>
+    <description>NitroPlay media &amp; social client for Samsung Smart TVs.</description>
+    <author email="contato@nitroplay.c-lot.co" href="https://nitroplay.c-lot.co">NitroPlay</author>
     <license>MPL-2.0</license>
     <icon src="icon.png"/>
     <tizen:profile name="tv-samsung"/>
