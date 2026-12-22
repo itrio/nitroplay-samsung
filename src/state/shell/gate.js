@@ -1,6 +1,7 @@
 // Everything between a sign-in and Home: the account's sign-in PIN, then the first-run setup
 // wizard. Startup, sign-in and every switch of account go through enterApp.
 import { getApiKey } from '../../services/jellyfinApi.js'
+import { promptWatchRoomOnSessionStart } from '../../services/nitroPlayWatchRoom.js'
 import { getActiveServer, setServerWithoutUser } from '../../services/multiServerManager.js'
 import {
   PIN_ACCEPTED, isSignInPinEnabled, markPinForgotten, refreshSignInPin, resetForgottenPin, signInPinChanges,
@@ -100,7 +101,10 @@ export const afterPin = async (router) => {
     await startAccount().catch((e) => console.warn('[gate] the account did not start', e))
   }
   if (await wizardDue()) router.to('/setup', {}, { inHistory: false })
-  else router.to('/home')
+  else {
+    router.to('/home')
+    setTimeout(() => { promptWatchRoomOnSessionStart() }, 800)
+  }
 }
 
 export const enterApp = async (router, picking = null) => {
