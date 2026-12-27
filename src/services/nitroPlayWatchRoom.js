@@ -1,11 +1,28 @@
 // Collective Watch Session prompt for Samsung Smart TV (Tizen) & LG webOS.
-// Prompts once per login session on Home arrival ("Quem está assistindo agora?"),
-// fully controllable via TV remote D-Pad (Left/Right/Up/Down/Enter/Back), skippable with 1 click.
+// Prompts at most once per app session when enabled, never asks for watch location
+// (inferred automatically from the TV device), and supports disabling automatic startup prompts.
 
 import { getApiKey, getDeviceInfo, getServerUrl, getUserId } from './jellyfinApi.js'
 
+const ASK_ON_START_KEY = 'nitroplay_ask_watchroom_on_start'
 let promptedForKey = ''
 let activeOverlayEl = null
+
+export function getAskWatchRoomOnStart() {
+  try {
+    return window.localStorage.getItem(ASK_ON_START_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+export function setAskWatchRoomOnStart(enabled) {
+  try {
+    window.localStorage.setItem(ASK_ON_START_KEY, enabled ? '1' : '0')
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function npFetch(path, method = 'GET', bodyObj = null) {
   const base = String(getServerUrl() || '').replace(/\/+$/, '')
@@ -37,28 +54,24 @@ function removeOverlay(cleanupKeyHandler) {
   activeOverlayEl = null
 }
 
-function openTvOverlay(room, friends, onSubmit) {
+function openTvOverlay(room, friends, openedAutomatically, onSubmit) {
   if (typeof document === 'undefined' || !document.body) return
   if (activeOverlayEl) return
 
   const selected = new Set((room && room.companionUserIds) || [])
-  const presets = ['TV da Sala', 'TV do Quarto', 'Sala de TV']
-  let customLocation = null
-  let currentLoc = (room && room.locationLabel) || 'Samsung Smart TV'
 
   const overlay = document.createElement('div')
   overlay.id = 'nitroplay-watchroom-overlay'
   overlay.style.cssText =
-    'position:fixed;inset:0;z-index:99999;background:rgba(5,12,26,0.88);display:flex;align-items:center;justify-content:center;font-family:Roboto,Arial,sans-serif;color:#f3f6fb;'
+    'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;font-family:Roboto,Arial,sans-serif;color:#f3f4f6;'
 
   const card = document.createElement('div')
   card.style.cssText =
-    'width:960px;max-width:90vw;background:linear-gradient(155deg,#0d2042,#081326);border:3px solid #ff9b26;border-radius:24px;padding:38px 44px;box-shadow:0 24px 70px rgba(0,0,0,0.8);'
+    'width:820px;max-width:88vw;background:#1c1d22;border:1px solid rgba(255,255,255,0.12);border-radius:24px;padding:34px 40px;box-shadow:0 24px 64px rgba(0,0,0,0.75);'
   overlay.appendChild(card)
   document.body.appendChild(overlay)
   activeOverlayEl = overlay
 
-  // Focusable items ordered linearly for clean TV remote navigation
   let focusIndex = 0
   let buttons = []
 
@@ -67,56 +80,23 @@ function openTvOverlay(room, friends, onSubmit) {
     buttons = []
 
     const title = document.createElement('div')
-    title.style.cssText = 'font-size:36px;font-weight:800;color:#fff;margin-bottom:8px;'
-    title.textContent = '🍿 Quem está assistindo agora?'
+    title.style.cssText = 'font-size:32px;font-weight:700;color:#fff;margin-bottom:8px;'
+    title.textContent = 'Quem está assistindo?'
     card.appendChild(title)
 
     const subtitle = document.createElement('div')
-    subtitle.style.cssText = 'font-size:21px;color:#9ab6d6;margin-bottom:24px;'
+    subtitle.style.cssText = 'font-size:19px;color:#a1a7b3;margin-bottom:26px;'
     subtitle.textContent =
-      'Sessão Coletiva NitroPlay — tudo que assistirem nesta TV entra automaticamente no diário de todos.'
+      'O que vocês assistirem entra automaticamente no diário de todos os marcados.'
     card.appendChild(subtitle)
 
-    // Location row
-    const locBox = document.createElement('div')
-    locBox.style.cssText =
-      'background:rgba(60,153,212,0.14);border:1px solid rgba(60,153,212,0.35);border-radius:14px;padding:14px 20px;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;'
-    const locLabel = document.createElement('div')
-    locLabel.style.cssText = 'font-size:22px;font-weight:700;color:#8fd3ff;'
-    locLabel.textContent = `📍 Local automático: ${customLocation || currentLoc}`
-    locBox.appendChild(locLabel)
-
-    const locBtns = document.createElement('div')
-    locBtns.style.cssText = 'display:flex;gap:10px;'
-    presets.forEach((p) => {
-      const b = document.createElement('button')
-      const active = (customLocation || currentLoc) === p
-      b.textContent = p
-      b.dataset.role = 'preset'
-      b.style.cssText = `font-size:18px;font-weight:700;padding:8px 16px;border-radius:10px;border:2px solid transparent;cursor:pointer;background:${active ? '#3c99d4' : '#163059'};color:${active ? '#0b1b36' : '#fff'};`
-      b.onclick = () => {
-        customLocation = p
-        render()
-      }
-      locBtns.appendChild(b)
-      buttons.push(b)
-    })
-    locBox.appendChild(locBtns)
-    card.appendChild(locBox)
-
-    // Friends multi-select
-    const fLabel = document.createElement('div')
-    fLabel.style.cssText = 'font-size:22px;font-weight:700;color:#ffba52;margin-bottom:14px;'
-    fLabel.textContent = 'Selecione quem está com você:'
-    card.appendChild(fLabel)
-
     const fGrid = document.createElement('div')
-    fGrid.style.cssText = 'display:flex;flex-wrap:wrap;gap:14px;margin-bottom:32px;'
+    fGrid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:30px;'
     friends.forEach((f) => {
       const isOn = selected.has(f.id)
       const b = document.createElement('button')
       b.textContent = isOn ? `✓ ${f.name}` : f.name
-      b.style.cssText = `font-size:24px;font-weight:700;padding:14px 24px;border-radius:14px;border:3px solid ${isOn ? '#ff9b26' : 'rgba(255,255,255,0.2)'};cursor:pointer;background:${isOn ? '#ff9b26' : '#142a4f'};color:${isOn ? '#0b1b36' : '#fff'};`
+      b.style.cssText = `font-size:22px;font-weight:600;padding:12px 22px;border-radius:12px;border:2px solid ${isOn ? '#ffffff' : 'rgba(255,255,255,0.18)'};cursor:pointer;background:${isOn ? '#ffffff' : '#2a2c34'};color:${isOn ? '#111216' : '#f3f4f6'};`
       b.onclick = () => {
         if (selected.has(f.id)) selected.delete(f.id)
         else selected.add(f.id)
@@ -127,30 +107,49 @@ function openTvOverlay(room, friends, onSubmit) {
     })
     card.appendChild(fGrid)
 
-    // Action buttons
     const actions = document.createElement('div')
-    actions.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:18px;'
+    actions.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;'
+
+    const leftActions = document.createElement('div')
+    leftActions.style.cssText = 'display:flex;gap:12px;align-items:center;'
 
     const skipBtn = document.createElement('button')
-    skipBtn.textContent = 'Só eu (Pular)'
+    skipBtn.textContent = 'Só eu'
     skipBtn.style.cssText =
-      'font-size:24px;font-weight:700;padding:16px 32px;border-radius:14px;border:2px solid rgba(255,255,255,0.35);background:transparent;color:#d8e6f8;cursor:pointer;'
+      'font-size:21px;font-weight:600;padding:13px 26px;border-radius:12px;border:1px solid rgba(255,255,255,0.28);background:transparent;color:#e5e7eb;cursor:pointer;'
     skipBtn.onclick = () => {
       removeOverlay(onKeyDown)
-      onSubmit([], customLocation)
+      onSubmit([])
     }
-    actions.appendChild(skipBtn)
+    leftActions.appendChild(skipBtn)
     buttons.push(skipBtn)
+
+    if (openedAutomatically) {
+      const muteBtn = document.createElement('button')
+      muteBtn.textContent = 'Não perguntar ao abrir'
+      muteBtn.style.cssText =
+        'font-size:19px;font-weight:500;padding:13px 20px;border-radius:12px;border:1px solid transparent;background:transparent;color:#9ca3af;cursor:pointer;'
+      muteBtn.onclick = () => {
+        setAskWatchRoomOnStart(false)
+        removeOverlay(onKeyDown)
+        onSubmit([])
+      }
+      leftActions.appendChild(muteBtn)
+      buttons.push(muteBtn)
+    }
+
+    actions.appendChild(leftActions)
 
     const confirmBtn = document.createElement('button')
     confirmBtn.textContent =
       selected.size > 0
-        ? `Assistir juntos (${selected.size + 1} pessoas)`
-        : 'Continuar sozinho'
-    confirmBtn.style.cssText = `font-size:24px;font-weight:800;padding:16px 36px;border-radius:14px;border:3px solid transparent;background:${selected.size > 0 ? '#2ee58d' : '#ff9b26'};color:#0b1b36;cursor:pointer;`
+        ? `Confirmar (${selected.size + 1})`
+        : 'Continuar'
+    confirmBtn.style.cssText =
+      'font-size:21px;font-weight:700;padding:13px 30px;border-radius:12px;border:2px solid transparent;background:#ffffff;color:#111216;cursor:pointer;'
     confirmBtn.onclick = () => {
       removeOverlay(onKeyDown)
-      onSubmit(Array.from(selected), customLocation)
+      onSubmit(Array.from(selected))
     }
     actions.appendChild(confirmBtn)
     buttons.push(confirmBtn)
@@ -164,8 +163,9 @@ function openTvOverlay(room, friends, onSubmit) {
 
   function updateFocusRing() {
     buttons.forEach((b, idx) => {
-      b.style.outline = idx === focusIndex ? '4px solid #ffffff' : 'none'
-      b.style.transform = idx === focusIndex ? 'scale(1.06)' : 'scale(1)'
+      b.style.outline = idx === focusIndex ? '3px solid #ffffff' : 'none'
+      b.style.outlineOffset = idx === focusIndex ? '3px' : '0'
+      b.style.transform = idx === focusIndex ? 'scale(1.04)' : 'scale(1)'
     })
   }
 
@@ -176,7 +176,7 @@ function openTvOverlay(room, friends, onSubmit) {
       e.preventDefault()
       e.stopPropagation()
       removeOverlay(onKeyDown)
-      onSubmit([], customLocation)
+      onSubmit([])
       return
     }
     if (code === 37 || code === 38) {
@@ -200,44 +200,71 @@ function openTvOverlay(room, friends, onSubmit) {
     }
   }
 
-  // Default focus on "Só eu (Pular)" or first friend for 1-click speed
   render()
-  focusIndex = Math.max(0, presets.length)
+  focusIndex = 0
   updateFocusRing()
   window.addEventListener('keydown', onKeyDown, true)
 }
 
+async function openWatchRoomInternal(openedAutomatically) {
+  const uid = String(getUserId() || '').replace(/-/g, '').toLowerCase()
+  const base = String(getServerUrl() || '')
+  if (!uid || !base) return
+
+  const dev = getDeviceInfo()
+  const [room, users] = await Promise.all([
+    npFetch(
+      `/NitroPlay/WatchRoom?deviceId=${encodeURIComponent(dev.deviceId || '')}&deviceName=${encodeURIComponent(dev.deviceName || '')}&clientName=${encodeURIComponent(dev.appName || '')}`,
+    ),
+    npFetch('/NitroPlay/Users'),
+  ])
+
+  const friends = (users || []).filter(
+    (u) => String(u.id || '').replace(/-/g, '').toLowerCase() !== uid,
+  )
+  if (friends.length === 0) return
+
+  openTvOverlay(room, friends, openedAutomatically, (companionIds) => {
+    // Location is resolved automatically by the server from the TV device
+    npFetch('/NitroPlay/WatchRoom', 'PUT', {
+      deviceId: dev.deviceId,
+      deviceName: dev.deviceName,
+      clientName: dev.appName,
+      customLocationName: null,
+      companionUserIds: companionIds,
+    }).catch(() => {})
+  })
+}
+
+export async function openWatchRoomManual() {
+  try {
+    await openWatchRoomInternal(false)
+  } catch (e) {
+    void e
+  }
+}
+
 export async function promptWatchRoomOnSessionStart() {
   try {
+    if (!getAskWatchRoomOnStart()) return
     const uid = String(getUserId() || '').replace(/-/g, '').toLowerCase()
     const base = String(getServerUrl() || '')
     if (!uid || !base) return
     const key = `${base}|${uid}`
     if (promptedForKey === key) return
+    try {
+      const sessionKey = `nitroplay_watchroom_prompted_${uid}`
+      if (window.sessionStorage.getItem(sessionKey)) {
+        promptedForKey = key
+        return
+      }
+      window.sessionStorage.setItem(sessionKey, '1')
+    } catch {
+      // ignore sessionStorage limitations
+    }
     promptedForKey = key
 
-    const dev = getDeviceInfo()
-    const [room, users] = await Promise.all([
-      npFetch(
-        `/NitroPlay/WatchRoom?deviceId=${encodeURIComponent(dev.deviceId || '')}&deviceName=${encodeURIComponent(dev.deviceName || '')}&clientName=${encodeURIComponent(dev.appName || '')}`,
-      ),
-      npFetch('/NitroPlay/Users'),
-    ])
-
-    const friends = (users || []).filter(
-      (u) => String(u.id || '').replace(/-/g, '').toLowerCase() !== uid,
-    )
-    if (friends.length === 0) return
-
-    openTvOverlay(room, friends, (companionIds, customLocationName) => {
-      npFetch('/NitroPlay/WatchRoom', 'PUT', {
-        deviceId: dev.deviceId,
-        deviceName: dev.deviceName,
-        clientName: dev.appName,
-        customLocationName: customLocationName || null,
-        companionUserIds: companionIds,
-      }).catch(() => {})
-    })
+    await openWatchRoomInternal(true)
   } catch (e) {
     // non-fatal if server unavailable
     void e
