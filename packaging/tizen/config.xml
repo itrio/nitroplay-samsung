@@ -15,7 +15,7 @@
     </tizen:service>
     <name>NitroPlay</name>
     <description>NitroPlay media &amp; social client for Samsung Smart TVs.</description>
-    <author email="contato@nitroplay.c-lot.co" href="https://nitroplay.c-lot.co">NitroPlay</author>
+    <author email="itrio@itrio.com.br" href="https://play.itrio.com.br">NitroPlay</author>
     <license>MPL-2.0</license>
     <icon src="icon.png"/>
     <tizen:profile name="tv-samsung"/>

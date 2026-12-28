@@ -54,7 +54,7 @@ const PLEX_PIN_POLL = 1000
 const LONG_PRESS_DELAY = 500
 const NITROPLAY_STATIC_SERVER = {
   serverId: null,
-  url: 'https://nitroplay.c-lot.co',
+  url: 'https://play.itrio.com.br',
   name: 'NitroPlay',
   serverType: 'jellyfin',
   version: null,
